@@ -5,13 +5,7 @@ using Unity.Transforms;
 
 namespace SlimeSwarm
 {
-    // =========================================================================
-    // ПРАКТИКА №3: ПАРАЛЛЕЛЬНАЯ АТАКА БАШНИ (IJobEntity)
-    // Слайды 2-3 методички:
-    // Башня наносит урон всем слизням, вошедшим в её радиус поражения.
-    // Параллельный джоб обходит всех слизней на разных ядрах процессора.
-    // Гонки данных нет: каждый поток модифицирует только своего слизня (HealthComponent).
-    // =========================================================================
+    // Система круговой обороны башни: наносит урон приближающимся противникам
     [BurstCompile]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     [UpdateAfter(typeof(SlimeMovementSystem))]
@@ -27,7 +21,6 @@ namespace SlimeSwarm
         [BurstCompile]
         public void OnUpdate(ref SystemState state)
         {
-            // Находим башню
             if (!SystemAPI.TryGetSingletonEntity<TargetTowerTag>(out Entity towerEntity))
                 return;
 
@@ -36,7 +29,7 @@ namespace SlimeSwarm
 
             float deltaTime = SystemAPI.Time.DeltaTime;
 
-            // Создаем джоб и передаем параметры зоны поражения
+            // Запускаем расчет зонального урона
             var job = new TowerAttackJob
             {
                 TowerPosition = towerTransform.Position,
@@ -44,27 +37,24 @@ namespace SlimeSwarm
                 DamageThisFrame = towerComp.DamagePerSecond * deltaTime
             };
 
-            // Запускаем расчет урона параллельно
             state.Dependency = job.ScheduleParallel(state.Dependency);
         }
     }
 
+    // Параллельный джоб вычитания здоровья у слизней в радиусе поражения
     [BurstCompile]
-    [WithNone(typeof(DeadTag))] // Атакуем только живых слизней
+    [WithNone(typeof(DeadTag))]
     public partial struct TowerAttackJob : IJobEntity
     {
         public float3 TowerPosition;
         public float RadiusSq;
         public float DamageThisFrame;
 
-        // Execute выполняется параллельно для множества сущностей
-        // ref HealthComponent — запись урона
-        // in LocalTransform — чтение положения слизня
         public void Execute(ref HealthComponent health, in LocalTransform transform)
         {
             float distSq = math.distancesq(transform.Position, TowerPosition);
 
-            // Если слизень находится в радиусе действия башни
+            // Если слизень подошел на расстояние выстрела башни
             if (distSq <= RadiusSq)
             {
                 health.Current -= DamageThisFrame;

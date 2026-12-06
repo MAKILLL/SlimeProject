@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace SlimeSwarm
 {
-    // Классы для инспектора по методичке (стр. 1)
+    // Классы для настройки волн в инспекторе Unity
     [Serializable]
     public class EnemiesWave
     {
@@ -24,14 +24,14 @@ namespace SlimeSwarm
     [DisallowMultipleComponent]
     public class WavesAuthoring : MonoBehaviour
     {
-        [Header("Конфигурация волн (запекается в Blob)")]
+        [Header("Конфигурация волн")]
         public List<EnemiesWave> _waves = new List<EnemiesWave>();
 
         public class WavesAuthoringBaker : Baker<WavesAuthoring>
         {
             public override void Bake(WavesAuthoring authoring)
             {
-                // По методичке (стр. 2-4): создание Blob через BlobBuilder
+                // Формируем неизменяемый бинарный BlobAsset через BlobBuilder
                 using BlobBuilder blobBuilder = new BlobBuilder(Allocator.Temp);
                 ref var root = ref blobBuilder.ConstructRoot<WavesBlob>();
 
@@ -57,15 +57,15 @@ namespace SlimeSwarm
                     }
                 }
 
-                // Создаем ссылку BlobAssetReference
+                // Создаем постоянную ссылку на собранный BlobAsset
                 var wavesBlobAssetReference = blobBuilder.CreateBlobAssetReference<WavesBlob>(Allocator.Persistent);
 
-                // Регистрируем в проекте для автоматической дедупликации и освобождения памяти
+                // Регистрируем BlobAsset, чтобы Unity отслеживал его жизненный цикл
                 AddBlobAsset(ref wavesBlobAssetReference, out _);
 
                 Entity entity = GetEntity(TransformUsageFlags.None);
 
-                // Добавляем компонент-держатель ссылки на Blob
+                // Компонент с ссылкой на данные волн
                 AddComponent(entity, new WavesHolder
                 {
                     WavesReference = wavesBlobAssetReference,
@@ -74,7 +74,7 @@ namespace SlimeSwarm
                     AllWavesSpawned = false
                 });
 
-                // По методичке (стр. 7): добавление Unity.Mathematics.Random со случайным сидом
+                // Инициализируем генератор случайных чисел со случайным сидом
                 AddComponent(entity, new RandomHolder
                 {
                     Random = new Unity.Mathematics.Random((uint)UnityEngine.Random.Range(1, 1000000))

@@ -3,13 +3,14 @@ using UnityEngine;
 
 namespace SlimeSwarm
 {
+    // Компонент авторинга для защитной башни
     [DisallowMultipleComponent]
     public class TargetTowerAuthoring : MonoBehaviour
     {
-        [Header("Башня Обороны")]
+        [Header("Параметры башни")]
         public float health = 10000f;
-        public float attackRadius = 15f;
-        public float damagePerSecond = 50f;
+        public float attackRadius = 16f;
+        public float damagePerSecond = 80f;
 
         public class TargetTowerBaker : Baker<TargetTowerAuthoring>
         {
@@ -17,8 +18,10 @@ namespace SlimeSwarm
             {
                 Entity entity = GetEntity(TransformUsageFlags.Dynamic);
 
+                // Тег башни-цели для наведения слизней
                 AddComponent(entity, new TargetTowerTag());
 
+                // Компонент с характеристиками башни
                 AddComponent(entity, new TowerComponent
                 {
                     Health = authoring.health,
@@ -27,7 +30,7 @@ namespace SlimeSwarm
                     DamagePerSecond = authoring.damagePerSecond
                 });
 
-                // Пункт 2B: Добавление DynamicBuffer на Entity по методичке (стр. 5)
+                // Буфер для сбора входящего урона
                 AddBuffer<DamageBufferElement>(entity);
             }
         }

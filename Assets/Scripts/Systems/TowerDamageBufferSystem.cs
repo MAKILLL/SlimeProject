@@ -4,12 +4,7 @@ using Unity.Mathematics;
 
 namespace SlimeSwarm
 {
-    // =========================================================================
-    // ПРАКТИКА №2: ОБРАБОТКА ДИНАМИЧЕСКОГО БУФЕРА УРОНА БАШНИ (DynamicBuffer)
-    // Слайды 5-6 методички №2:
-    // DynamicBuffer<DamageBufferElement> собирает входящий урон по башне.
-    // Система суммирует все элементы буфера, вычитает из здоровья и очищает буфер.
-    // =========================================================================
+    // Система обработки динамического буфера входящего урона башни
     [BurstCompile]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     [UpdateAfter(typeof(TowerDefenseSystem))]
@@ -24,7 +19,6 @@ namespace SlimeSwarm
         [BurstCompile]
         public void OnUpdate(ref SystemState state)
         {
-            // Обрабатываем буфер урона башни
             foreach (var (tower, damageBuffer) in SystemAPI.Query<RefRW<TowerComponent>, DynamicBuffer<DamageBufferElement>>())
             {
                 if (damageBuffer.IsEmpty)
@@ -36,10 +30,10 @@ namespace SlimeSwarm
                     totalDamage += damageBuffer[i].Value;
                 }
 
-                // Применяем накопленный урон к здоровью башни
+                // Списываем суммарный накопленный урон
                 tower.ValueRW.Health = math.max(0f, tower.ValueRO.Health - totalDamage);
 
-                // Очищаем буфер для приема новых порций урона в следующем кадре
+                // Очищаем буфер для следующих попаданий
                 damageBuffer.Clear();
             }
         }
