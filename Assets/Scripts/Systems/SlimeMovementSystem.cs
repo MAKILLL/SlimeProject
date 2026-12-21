@@ -79,17 +79,24 @@ namespace SlimeSwarm
             Entity entity,
             EnabledRefRW<SlimeMoveState> moveState, // фильтр: только сущности с включенным SlimeMoveState
             ref LocalTransform transform,
-            in SlimeMovementComponent movement)
+            in SlimeMovementComponent movement,
+            in AnimationState animState,
+            ref AnimationTransition animTransition)
         {
             float3 toTarget = TargetPosition - transform.Position;
             toTarget.y = 0f;
             float distanceSq = math.lengthsq(toTarget);
 
-            // подошли на дистанцию атаки — переключаем состояние Move -> Attack
+            // подошли на дистанцию атаки — переключаем состояние Move -> Attack и плавно блендим в клип атаки (1)
             if (distanceSq <= movement.AttackRange * movement.AttackRange)
             {
                 var attackState = AttackStateLookup.GetEnabledRefRW<SlimeAttackState>(entity);
                 StateMachineUtility.SwitchState(moveState, attackState);
+
+                AnimationUtilities.StartAnimationTransition(
+                    new TransitionInfo { TargetClipID = 1, TargetTime = 0f, Duration = 0.35f },
+                    in animState,
+                    ref animTransition);
                 return;
             }
 

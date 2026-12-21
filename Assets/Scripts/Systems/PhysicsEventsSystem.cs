@@ -1,7 +1,6 @@
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
-using Unity.Mathematics;
 using Unity.Physics;
 using Unity.Physics.Systems;
 
@@ -29,8 +28,9 @@ namespace SlimeSwarm
 
             var job = new SlimeCollisionEventJob
             {
-                TowerLookup = SystemAPI.GetComponentLookup<TowerComponent>(false),   // false = чтение и запись
-                SlimeLookup = SystemAPI.GetComponentLookup<SlimeTag>(true),          // true = только чтение
+                TowerLookup = SystemAPI.GetComponentLookup<TargetTowerTag>(true),          // true = только чтение
+                SlimeLookup = SystemAPI.GetComponentLookup<SlimeTag>(true),
+                DamageBufferLookup = SystemAPI.GetBufferLookup<DamageBufferElement>(false), // false = чтение и запись
                 HealthLookup = SystemAPI.GetComponentLookup<HealthComponent>(false)
             };
 
@@ -39,12 +39,13 @@ namespace SlimeSwarm
         }
     }
 
-    // ICollisionEventsJob всегда однопоточный, поэтому можно писать в ComponentLookup напрямую без ECB
+    // ICollisionEventsJob всегда однопоточный, поэтому можно писать в Lookup напрямую без ECB
     [BurstCompile]
     public partial struct SlimeCollisionEventJob : ICollisionEventsJob
     {
-        public ComponentLookup<TowerComponent> TowerLookup;
+        [ReadOnly] public ComponentLookup<TargetTowerTag> TowerLookup;
         [ReadOnly] public ComponentLookup<SlimeTag> SlimeLookup;
+        public BufferLookup<DamageBufferElement> DamageBufferLookup;
         public ComponentLookup<HealthComponent> HealthLookup;
 
         public void Execute(CollisionEvent collisionEvent)
@@ -61,9 +62,9 @@ namespace SlimeSwarm
 
         private void ApplyDamage(Entity towerEntity, Entity slimeEntity)
         {
-            // TryGetRefRW берет ссылку на запись (ValueRW = запись, ValueRO = чтение)
-            if (TowerLookup.TryGetRefRW(towerEntity, out RefRW<TowerComponent> tower))
-                tower.ValueRW.Health = math.max(0f, tower.ValueRO.Health - 5f);
+            // кладем удар в DynamicBuffer башни — его спишет TowerDamageBufferSystem
+            if (DamageBufferLookup.TryGetBuffer(towerEntity, out DynamicBuffer<DamageBufferElement> damageBuffer))
+                damageBuffer.Add(new DamageBufferElement { Value = 5f });
 
             // обнуляем HP слизня — его удалит SlimeHealthSystem в конце кадра
             if (HealthLookup.TryGetRefRW(slimeEntity, out RefRW<HealthComponent> slimeHealth))

@@ -6,7 +6,7 @@ using Unity.Transforms;
 
 namespace SlimeSwarm
 {
-    // Система состояния атаки: работает после движения и только для атакующих слизней
+    // Система состояния атаки: бьет башню через DamageBuffer и возвращает в движение, если башня уехала
     [BurstCompile]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     [UpdateAfter(typeof(SlimeMovementSystem))]
@@ -25,11 +25,16 @@ namespace SlimeSwarm
             if (!SystemAPI.TryGetSingletonEntity<TargetTowerTag>(out Entity towerEntity))
                 return;
 
+            var ecbSingleton = SystemAPI.GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>();
+            var ecb = ecbSingleton.CreateCommandBuffer(state.WorldUnmanaged);
+
             var job = new SlimeAttackJob
             {
+                TowerEntity = towerEntity,
                 TargetPosition = SystemAPI.GetComponent<LocalTransform>(towerEntity).Position,
-                ElapsedTime = (float)SystemAPI.Time.ElapsedTime,
-                MoveStateLookup = SystemAPI.GetComponentLookup<SlimeMoveState>(false)
+                DamagePerFrame = 2f * SystemAPI.Time.DeltaTime,
+                MoveStateLookup = SystemAPI.GetComponentLookup<SlimeMoveState>(false),
+                Ecb = ecb.AsParallelWriter()
             };
 
             state.Dependency = job.ScheduleParallel(state.Dependency);
@@ -40,16 +45,21 @@ namespace SlimeSwarm
     [WithNone(typeof(DeadTag))]
     public partial struct SlimeAttackJob : IJobEntity
     {
+        public Entity TowerEntity;
         public float3 TargetPosition;
-        public float ElapsedTime;
+        public float DamagePerFrame;
         // безопасно в параллельном джобе, т.к. каждый поток меняет только свою entity
         [NativeDisableParallelForRestriction] public ComponentLookup<SlimeMoveState> MoveStateLookup;
+        public EntityCommandBuffer.ParallelWriter Ecb;
 
         public void Execute(
+            [ChunkIndexInQuery] int chunkIndexInQuery,
             Entity entity,
             EnabledRefRW<SlimeAttackState> attackState, // берем только сущности с включенным SlimeAttackState
             ref LocalTransform transform,
-            in SlimeMovementComponent movement)
+            in SlimeMovementComponent movement,
+            in AnimationState animState,
+            ref AnimationTransition animTransition)
         {
             float3 toTarget = TargetPosition - transform.Position;
             toTarget.y = 0f;
@@ -59,21 +69,25 @@ namespace SlimeSwarm
             float disengageRange = movement.AttackRange + 0.8f;
             if (distanceSq > disengageRange * disengageRange)
             {
-                // башня уехала (WASD) — сбрасываем масштаб и возвращаем в состояние движения
-                transform.Scale = 1f;
+                // башня уехала (WASD) — возвращаем в движение и плавно блендим обратно в клип ходьбы (0)
                 var moveState = MoveStateLookup.GetEnabledRefRW<SlimeMoveState>(entity);
                 StateMachineUtility.SwitchState(attackState, moveState);
+
+                AnimationUtilities.StartAnimationTransition(
+                    new TransitionInfo { TargetClipID = 0, TargetTime = 0f, Duration = 0.35f },
+                    in animState,
+                    ref animTransition);
                 return;
             }
 
-            // поворачиваемся лицом к башне
+            // поворачиваемся лицом к башне (саму анимацию выпада делает AnimationPlayerSystem)
             if (distanceSq > 0.001f)
             {
                 transform.Rotation = quaternion.LookRotationSafe(math.normalize(toTarget), math.up());
             }
 
-            // легкая пульсация, чтобы визуально отличать состояние атаки
-            transform.Scale = 1.0f + 0.15f * math.sin(ElapsedTime * 10f);
+            // добавляем урон в DynamicBuffer башни через ParallelWriter (спишет TowerDamageBufferSystem)
+            Ecb.AppendToBuffer(chunkIndexInQuery, TowerEntity, new DamageBufferElement { Value = DamagePerFrame });
         }
     }
 }

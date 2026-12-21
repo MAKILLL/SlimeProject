@@ -82,6 +82,14 @@ namespace SlimeSwarm
                         );
 
                         ecb.SetComponent(newEnemy, LocalTransform.FromPositionRotationScale(spawnPos, quaternion.identity, 1f));
+
+                        // случайная стартовая фаза анимации, чтобы слизни не прыгали синхронно строем
+                        ecb.SetComponent(newEnemy, new AnimationState
+                        {
+                            CurrentClipID = 0,
+                            Time = rng.NextFloat(0f, 0.6f),
+                            Speed = enemyGroup.EnemyType == EnemyType.Red ? 1.3f : 1.0f
+                        });
                     }
                 }
             }

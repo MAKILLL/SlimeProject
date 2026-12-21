@@ -82,7 +82,7 @@ namespace SlimeSwarm.Editor
             var towerAuth = tower.AddComponent<TargetTowerAuthoring>();
             towerAuth.health = 10000f;
             towerAuth.attackRadius = 11f;
-            towerAuth.damagePerSecond = 35f;
+            towerAuth.damagePerSecond = 12f;
 
             // 4 стены вокруг центра для обхода по Flow Field
             CreateObstacleWall("Wall_North", new Vector3(0f, 1.5f, 22f), new Vector3(22f, 3f, 3f), wallMat);
@@ -111,7 +111,7 @@ namespace SlimeSwarm.Editor
                 },
                 new EnemiesWave
                 {
-                    WaitTimeBeforeWave = 4f,
+                    WaitTimeBeforeWave = 8f,
                     EnemiesInWave = new List<WaveEnemy>
                     {
                         new WaveEnemy { EnemyType = EnemyType.Green, Amount = 300 },
@@ -120,7 +120,7 @@ namespace SlimeSwarm.Editor
                 },
                 new EnemiesWave
                 {
-                    WaitTimeBeforeWave = 5f,
+                    WaitTimeBeforeWave = 10f,
                     EnemiesInWave = new List<WaveEnemy>
                     {
                         new WaveEnemy { EnemyType = EnemyType.Green, Amount = 400 },
@@ -199,6 +199,37 @@ namespace SlimeSwarm.Editor
             slimeAuth.maxHealth = hp;
             slimeAuth.moveSpeed = speed;
             slimeAuth.attackRange = 3.5f;
+
+            // добавляем 2 анимационных клипа (прыжки при ходьбе и выпад при атаке) для запекания в BlobAsset
+            AnimationClipsAuthoring animAuth = slimeGo.AddComponent<AnimationClipsAuthoring>();
+            animAuth.defaultSpeed = 1f;
+            animAuth.clips = new List<ClipAuthoring>
+            {
+                new ClipAuthoring
+                {
+                    name = "Walk_Hop",
+                    duration = 0.6f,
+                    keyframes = new List<KeyframeAuthoring>
+                    {
+                        new KeyframeAuthoring { time = 0.00f, localOffset = new Vector3(0f, 0.00f, 0f), localEuler = new Vector3(0f, 0f, 0f), localScale = new Vector3(1.18f, 0.72f, 1.18f) },
+                        new KeyframeAuthoring { time = 0.18f, localOffset = new Vector3(0f, 0.55f, 0f), localEuler = new Vector3(10f, 0f, 0f), localScale = new Vector3(0.82f, 1.32f, 0.82f) },
+                        new KeyframeAuthoring { time = 0.38f, localOffset = new Vector3(0f, 0.75f, 0f), localEuler = new Vector3(4f, 0f, 0f), localScale = new Vector3(0.92f, 1.12f, 0.92f) },
+                        new KeyframeAuthoring { time = 0.52f, localOffset = new Vector3(0f, 0.05f, 0f), localEuler = new Vector3(-6f, 0f, 0f), localScale = new Vector3(1.22f, 0.68f, 1.22f) }
+                    }
+                },
+                new ClipAuthoring
+                {
+                    name = "Attack_Lunge",
+                    duration = 0.55f,
+                    keyframes = new List<KeyframeAuthoring>
+                    {
+                        new KeyframeAuthoring { time = 0.00f, localOffset = new Vector3(0f, 0.00f, -0.25f), localEuler = new Vector3(-22f, 0f, 0f), localScale = new Vector3(1.15f, 0.80f, 0.85f) },
+                        new KeyframeAuthoring { time = 0.20f, localOffset = new Vector3(0f, 0.25f, 0.55f), localEuler = new Vector3(28f, 0f, 0f), localScale = new Vector3(0.80f, 0.90f, 1.45f) },
+                        new KeyframeAuthoring { time = 0.38f, localOffset = new Vector3(0f, 0.05f, 0.15f), localEuler = new Vector3(8f, 0f, 0f), localScale = new Vector3(1.10f, 0.85f, 1.05f) },
+                        new KeyframeAuthoring { time = 0.50f, localOffset = new Vector3(0f, 0.00f, -0.15f), localEuler = new Vector3(-12f, 0f, 0f), localScale = new Vector3(1.05f, 0.92f, 0.92f) }
+                    }
+                }
+            };
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(slimeGo, path);
             GameObject.DestroyImmediate(slimeGo);
